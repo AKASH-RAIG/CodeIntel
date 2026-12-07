@@ -84,6 +84,13 @@ def extract_features(code):
     }
 
 
+def clean_code(code):
+    """Normalize line endings and strip trailing whitespace per line."""
+    normalized = code.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip() for line in normalized.splitlines()]
+    return "\n".join(lines).strip()
+
+
 def load_split(name):
     path = DATA_DIR / f"{name}.jsonl"
     if not path.exists():
@@ -107,6 +114,7 @@ def load_split(name):
         if not isinstance(code, str) or not code.strip():
             skipped_invalid += 1
             continue
+        code = clean_code(code)
         fingerprint = " ".join(code.split())
         if fingerprint in seen:
             duplicates += 1
