@@ -46,9 +46,12 @@ const EXT_TO_LANG = {
 };
 
 const SETTINGS_KEY = "codemind.settings";
+const TABS_STORAGE_KEY = "codemind.tabs";
+const ANALYZABLE_LANGUAGES = new Set(["python", "javascript", "typescript", "java", "c", "cpp"]);
 
 const state = {
     editor: null,
+    diffEditor: null,
     tabs: [],
     activeTabId: null,
     nextTabSeq: 1,
@@ -57,6 +60,7 @@ const state = {
     backendOnline: false,
     terminalHistory: [],
     terminalHistoryIndex: -1,
+    autoAnalyzeTimer: null,
     settings: loadSettings()
 };
 
@@ -86,7 +90,8 @@ function loadSettings() {
             theme: parsed.theme || "vs-dark",
             fontSize: Number(parsed.fontSize) || 14,
             minimap: parsed.minimap !== undefined ? Boolean(parsed.minimap) : true,
-            wordWrap: Boolean(parsed.wordWrap)
+            wordWrap: Boolean(parsed.wordWrap),
+            autoAnalyze: Boolean(parsed.autoAnalyze)
         };
     } catch {
         return {
@@ -94,13 +99,40 @@ function loadSettings() {
             theme: "vs-dark",
             fontSize: 14,
             minimap: true,
-            wordWrap: false
+            wordWrap: false,
+            autoAnalyze: false
         };
     }
 }
 
 function saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+}
+
+function persistTabs() {
+    try {
+        const snapshot = state.tabs
+            .filter((t) => !t.path)
+            .map((t) => ({
+                name: t.name,
+                language: t.language,
+                content: t.model ? t.model.getValue() : "",
+                active: t.id === state.activeTabId
+            }));
+        localStorage.setItem(TABS_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+        // Ignore storage quota errors
+    }
+}
+
+function loadPersistedTabs() {
+    try {
+        const raw = localStorage.getItem(TABS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
 }
 
 function getApiUrl() {
@@ -252,14 +284,24 @@ function createTab({ name, path = null, language = "python", content = "", readO
     model.onDidChangeContent(() => {
         renderTabs();
         renderSourceControl();
+        persistTabs();
         if (state.activeSidebarView === "search") {
             runSidebarSearch();
+        }
+        if (state.settings.autoAnalyze && state.activeTabId === id && ANALYZABLE_LANGUAGES.has(tab.language)) {
+            clearTimeout(state.autoAnalyzeTimer);
+            state.autoAnalyzeTimer = setTimeout(() => {
+                if (state.activeTabId === id) {
+                    analyzeCode();
+                }
+            }, 800);
         }
     });
 
     state.tabs.push(tab);
     activateTab(id);
     renderSourceControl();
+    persistTabs();
     return tab;
 }
 
@@ -311,6 +353,7 @@ function closeTab(tabId) {
 
     renderTabs();
     renderSourceControl();
+    persistTabs();
 }
 
 function renderTabs() {
@@ -454,10 +497,10 @@ async function analyzeCode() {
         return;
     }
 
-    if (language !== "python") {
+    if (!ANALYZABLE_LANGUAGES.has(language)) {
         switchBottomPane("problems");
         document.getElementById("problemList").textContent =
-            "Multi-language editing is available. Bug analysis currently supports Python only.";
+            `Analysis supports Python, JavaScript, TypeScript, Java, C, and C++. '${language}' is open in view-only mode.`;
         document.getElementById("problemsCount").textContent = "0";
         return;
     }
@@ -465,14 +508,14 @@ async function analyzeCode() {
     analyzeBtn.disabled = true;
     analyzeBtn.textContent = "Analyzing...";
     document.getElementById("problemList").textContent = "Analyzing your code...";
-    logOutput(`Analyzing ${tab.name}...`);
+    logOutput(`Analyzing ${tab.name} (${language})...`);
 
     try {
         const response = await fetch(`${getApiUrl()}/analyze`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                language: "python",
+                language,
                 filename: tab.name,
                 code
             })
@@ -551,14 +594,20 @@ function displayResults(result, tab) {
     document.getElementById("problemsCount").textContent = String(findings.length);
 
     document.getElementById("problemList").innerHTML = findings.length
-        ? findings.map((f) => {
+        ? findings.map((f, idx) => {
             const sev = (f.severity || "info").toLowerCase();
+            const fixBtn = f.fix
+                ? `<button type="button" class="apply-fix-btn" data-fix-idx="${idx}" title="${escapeHTML(f.fix.title || "Apply fix")}">Apply Fix</button>`
+                : "";
             return `
-                <div class="finding" data-line="${f.line || 1}" data-col="${(f.column || 0) + 1}">
-                    <strong class="sev-${escapeHTML(sev)}">${escapeHTML(sev.toUpperCase())}</strong>
-                    · ${escapeHTML(f.rule_id)}
-                    · ${escapeHTML(f.message)}
-                    <small>Line ${f.line || 1} — ${escapeHTML(f.suggestion || "")}</small>
+                <div class="finding finding-row" data-line="${f.line || 1}" data-col="${(f.column || 0) + 1}">
+                    <div>
+                        <strong class="sev-${escapeHTML(sev)}">${escapeHTML(sev.toUpperCase())}</strong>
+                        · ${escapeHTML(f.rule_id)}
+                        · ${escapeHTML(f.message)}
+                        <small>Line ${f.line || 1} — ${escapeHTML(f.suggestion || "")}</small>
+                    </div>
+                    ${fixBtn}
                 </div>
             `;
         }).join("")
@@ -567,6 +616,16 @@ function displayResults(result, tab) {
     document.querySelectorAll("#problemList .finding[data-line]").forEach((item) => {
         item.addEventListener("click", () => {
             jumpToEditorLine(Number(item.dataset.line), Number(item.dataset.col || 1));
+        });
+    });
+
+    document.querySelectorAll("#problemList .apply-fix-btn[data-fix-idx]").forEach((btn) => {
+        btn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const finding = findings[Number(btn.dataset.fixIdx)];
+            if (finding?.fix && tab?.model) {
+                applyQuickFix(tab, finding.fix);
+            }
         });
     });
 
@@ -608,6 +667,19 @@ function displayResults(result, tab) {
             jumpToEditorLine(Number(card.dataset.line), 1);
         });
     });
+}
+
+function applyQuickFix(tab, fix) {
+    if (!tab?.model || tab.readOnly) {
+        setStatusNotice("Cannot edit read-only file");
+        return;
+    }
+    const line = Math.max(1, Math.min(fix.line || 1, tab.model.getLineCount()));
+    const range = new monaco.Range(line, (fix.start_col || 0) + 1, line, (fix.end_col || 0) + 1);
+    tab.model.pushEditOperations([], [{ range, text: fix.replacement }], () => null);
+    setStatusNotice(`Applied fix: ${fix.title || fix.replacement}`);
+    logOutput(`Applied quick fix on line ${line} in ${tab.name}`);
+    analyzeCode();
 }
 
 function jumpToEditorLine(line, column = 1) {
@@ -715,6 +787,7 @@ function renderSourceControl() {
                 <small>${escapeHTML(deltaLabel)}</small>
                 <div class="sc-actions">
                     <button type="button" class="toolbar-btn" data-sc-open="${tab.id}">Open</button>
+                    <button type="button" class="toolbar-btn" data-sc-diff="${tab.id}">Diff</button>
                     <button type="button" class="toolbar-btn" data-sc-revert="${tab.id}">Revert</button>
                 </div>
             </div>
@@ -723,6 +796,13 @@ function renderSourceControl() {
 
     listEl.querySelectorAll("[data-sc-open]").forEach((btn) => {
         btn.addEventListener("click", () => activateTab(btn.dataset.scOpen));
+    });
+
+    listEl.querySelectorAll("[data-sc-diff]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const tab = state.tabs.find((t) => t.id === btn.dataset.scDiff);
+            if (tab) openDiffModal(tab);
+        });
     });
 
     listEl.querySelectorAll("[data-sc-revert]").forEach((btn) => {
@@ -738,18 +818,61 @@ function renderSourceControl() {
     });
 }
 
+function openDiffModal(tab) {
+    const modal = document.getElementById("diffModal");
+    const container = document.getElementById("diffEditorContainer");
+    const title = document.getElementById("diffModalTitle");
+    if (!modal || !container || !window.monaco) return;
+
+    title.textContent = `Diff: ${tab.name} (Original ↔ Current)`;
+    modal.hidden = false;
+
+    if (state.diffEditor) {
+        const oldModel = state.diffEditor.getModel();
+        state.diffEditor.dispose();
+        oldModel?.original?.dispose();
+        oldModel?.modified?.dispose();
+        state.diffEditor = null;
+    }
+
+    state.diffEditor = monaco.editor.createDiffEditor(container, {
+        theme: state.settings.theme || "vs-dark",
+        automaticLayout: true,
+        readOnly: true,
+        renderSideBySide: true
+    });
+    state.diffEditor.setModel({
+        original: monaco.editor.createModel(tab.initialContent, tab.language),
+        modified: monaco.editor.createModel(tab.model.getValue(), tab.language)
+    });
+}
+
+function closeDiffModal() {
+    const modal = document.getElementById("diffModal");
+    if (modal) modal.hidden = true;
+    if (state.diffEditor) {
+        const oldModel = state.diffEditor.getModel();
+        state.diffEditor.dispose();
+        oldModel?.original?.dispose();
+        oldModel?.modified?.dispose();
+        state.diffEditor = null;
+    }
+}
+
 function initSettingsPanel() {
     const urlInput = document.getElementById("settingBackendUrl");
     const themeSelect = document.getElementById("settingTheme");
     const fontInput = document.getElementById("settingFontSize");
     const minimapCb = document.getElementById("settingMinimap");
     const wrapCb = document.getElementById("settingWordWrap");
+    const autoAnalyzeCb = document.getElementById("settingAutoAnalyze");
 
     urlInput.value = state.settings.backendUrl;
     themeSelect.value = state.settings.theme;
     fontInput.value = String(state.settings.fontSize);
     minimapCb.checked = state.settings.minimap;
     wrapCb.checked = state.settings.wordWrap;
+    autoAnalyzeCb.checked = state.settings.autoAnalyze;
 
     urlInput.addEventListener("change", () => {
         state.settings.backendUrl = (urlInput.value.trim() || getDefaultBackendUrl()).replace(/\/+$/, "");
@@ -788,6 +911,63 @@ function initSettingsPanel() {
         state.settings.wordWrap = wrapCb.checked;
         saveSettings();
         state.editor?.updateOptions({ wordWrap: state.settings.wordWrap ? "on" : "off" });
+    });
+
+    autoAnalyzeCb.addEventListener("change", () => {
+        state.settings.autoAnalyze = autoAnalyzeCb.checked;
+        saveSettings();
+        setStatusNotice(state.settings.autoAnalyze ? "Auto-analyze enabled" : "Auto-analyze disabled");
+    });
+}
+
+function initResizers() {
+    function attachResizer(resizerId, axis, onDrag) {
+        const el = document.getElementById(resizerId);
+        if (!el) return;
+        el.addEventListener("mousedown", (startEvent) => {
+            startEvent.preventDefault();
+            el.classList.add("dragging");
+            const startPos = axis === "x" ? startEvent.clientX : startEvent.clientY;
+
+            const onMove = (moveEvent) => {
+                const curPos = axis === "x" ? moveEvent.clientX : moveEvent.clientY;
+                onDrag(curPos - startPos, moveEvent);
+            };
+            const onUp = () => {
+                el.classList.remove("dragging");
+                document.removeEventListener("mousemove", onMove);
+                document.removeEventListener("mouseup", onUp);
+            };
+            document.addEventListener("mousemove", onMove);
+            document.addEventListener("mouseup", onUp);
+        });
+    }
+
+    let baseSidebarWidth = 235;
+    document.getElementById("sidebarResizer")?.addEventListener("mousedown", () => {
+        baseSidebarWidth = sidebarEl.getBoundingClientRect().width;
+    });
+    attachResizer("sidebarResizer", "x", (dx) => {
+        const next = Math.max(150, Math.min(460, baseSidebarWidth + dx));
+        sidebarEl.style.width = `${next}px`;
+    });
+
+    let baseBottomHeight = 195;
+    document.getElementById("bottomResizer")?.addEventListener("mousedown", () => {
+        baseBottomHeight = bottomPanelEl.getBoundingClientRect().height;
+    });
+    attachResizer("bottomResizer", "y", (dy) => {
+        const next = Math.max(100, Math.min(480, baseBottomHeight - dy));
+        bottomPanelEl.style.height = `${next}px`;
+    });
+
+    let baseAiWidth = 290;
+    document.getElementById("aiResizer")?.addEventListener("mousedown", () => {
+        baseAiWidth = aiPanelEl.getBoundingClientRect().width;
+    });
+    attachResizer("aiResizer", "x", (dx) => {
+        const next = Math.max(210, Math.min(480, baseAiWidth - dx));
+        aiPanelEl.style.width = `${next}px`;
     });
 }
 
@@ -1138,6 +1318,7 @@ function wireEvents() {
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
             closeAllMenus();
+            closeDiffModal();
         } else if (event.ctrlKey && event.key === "Enter") {
             event.preventDefault();
             analyzeCode();
@@ -1156,7 +1337,13 @@ function wireEvents() {
         }
     });
 
+    document.getElementById("closeDiffModalBtn")?.addEventListener("click", closeDiffModal);
+    document.getElementById("diffModal")?.addEventListener("click", (event) => {
+        if (event.target.id === "diffModal") closeDiffModal();
+    });
+
     initSettingsPanel();
+    initResizers();
 }
 
 // ---------------- BOOTSTRAP ----------------
@@ -1166,11 +1353,25 @@ window.monacoReady
         state.editor = monacoEditor;
         wireEvents();
 
-        createTab({
-            name: "untitled_1.py",
-            language: "python",
-            content: DEFAULT_PYTHON_SAMPLE
-        });
+        const restored = loadPersistedTabs();
+        if (restored.length > 0) {
+            let activeRestoredId = null;
+            restored.forEach((item) => {
+                const created = createTab({
+                    name: item.name || "untitled.py",
+                    language: item.language || "python",
+                    content: item.content ?? ""
+                });
+                if (item.active) activeRestoredId = created.id;
+            });
+            if (activeRestoredId) activateTab(activeRestoredId);
+        } else {
+            createTab({
+                name: "untitled_1.py",
+                language: "python",
+                content: DEFAULT_PYTHON_SAMPLE
+            });
+        }
 
         appendTerminal("CodeMind AI Terminal ready. Type 'help' for available commands.");
         logOutput("CodeMind AI editor initialized.");

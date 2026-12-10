@@ -1,5 +1,13 @@
 import * as vscode from 'vscode';
 
+type QuickFix = {
+    title: string;
+    line: number;
+    start_col: number;
+    end_col: number;
+    replacement: string;
+};
+
 type Finding = {
     rule_id: string;
     severity: 'error' | 'warning' | 'info';
@@ -7,6 +15,7 @@ type Finding = {
     line: number;
     column: number;
     suggestion: string;
+    fix?: QuickFix;
 };
 
 type Analysis = {
@@ -19,19 +28,54 @@ type Analysis = {
     optimization_suggestions: { title: string; detail: string; line: number }[];
 };
 
+const SUPPORTED_LANGUAGES = new Set(['python', 'javascript', 'typescript', 'java', 'c', 'cpp']);
+
 export function activate(context: vscode.ExtensionContext) {
     const diagnostics = vscode.languages.createDiagnosticCollection('codemind');
     const output = vscode.window.createOutputChannel('CodeMind AI');
-    context.subscriptions.push(diagnostics, output);
+    const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
+    statusBar.command = 'codemind.analyzeCurrentFile';
+    statusBar.text = '$(shield) CodeMind AI';
+    statusBar.tooltip = 'Click to analyze the active file with CodeMind AI';
+    statusBar.show();
+
+    const fixesByUri = new Map<string, Finding[]>();
+    context.subscriptions.push(diagnostics, output, statusBar);
+
+    const codeActionProvider = vscode.languages.registerCodeActionsProvider(
+        ['python', 'javascript', 'typescript', 'java', 'c', 'cpp'],
+        {
+            provideCodeActions(document, range) {
+                const findings = fixesByUri.get(document.uri.toString()) || [];
+                const actions: vscode.CodeAction[] = [];
+                for (const f of findings) {
+                    if (!f.fix) continue;
+                    const fixLine = Math.max(0, (f.fix.line || f.line) - 1);
+                    if (fixLine < range.start.line || fixLine > range.end.line) continue;
+                    const action = new vscode.CodeAction(`CodeMind AI: ${f.fix.title}`, vscode.CodeActionKind.QuickFix);
+                    const edit = new vscode.WorkspaceEdit();
+                    const editRange = new vscode.Range(fixLine, f.fix.start_col, fixLine, f.fix.end_col);
+                    edit.replace(document.uri, editRange, f.fix.replacement);
+                    action.edit = edit;
+                    action.isPreferred = true;
+                    actions.push(action);
+                }
+                return actions;
+            }
+        },
+        { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
+    );
+    context.subscriptions.push(codeActionProvider);
 
     const command = vscode.commands.registerCommand('codemind.analyzeCurrentFile', async () => {
         const editor = vscode.window.activeTextEditor;
         if (!editor) {
-            vscode.window.showWarningMessage('Open a Python file before running CodeMind AI.');
+            vscode.window.showWarningMessage('Open a supported source file before running CodeMind AI.');
             return;
         }
-        if (editor.document.languageId !== 'python') {
-            vscode.window.showWarningMessage('The current MVP supports Python files only.');
+        const languageId = editor.document.languageId;
+        if (!SUPPORTED_LANGUAGES.has(languageId)) {
+            vscode.window.showWarningMessage(`Unsupported language '${languageId}'. Supported: Python, JS, TS, Java, C, C++.`);
             return;
         }
 
@@ -39,14 +83,14 @@ export function activate(context: vscode.ExtensionContext) {
         const baseUrl = config.get<string>('backendUrl', 'http://127.0.0.1:8000');
         output.clear();
         output.show(true);
-        output.appendLine(`Analyzing ${editor.document.fileName}...`);
+        output.appendLine(`Analyzing ${editor.document.fileName} (${languageId})...`);
 
         try {
             const response = await fetch(`${baseUrl}/analyze`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    language: 'python',
+                    language: languageId,
                     filename: editor.document.fileName.split(/[\\/]/).pop() || 'untitled.py',
                     code: editor.document.getText()
                 })
@@ -74,6 +118,9 @@ export function activate(context: vscode.ExtensionContext) {
                 return diagnostic;
             });
             diagnostics.set(uri, items);
+            fixesByUri.set(uri.toString(), result.findings);
+            statusBar.text = `$(shield) CodeMind Risk: ${result.risk_score}/100`;
+            statusBar.tooltip = `${result.summary} (${result.risk_source}) — Click to re-analyze`;
 
             output.appendLine('');
             output.appendLine(`Risk score: ${result.risk_score}/100 (${result.risk_source})`);

@@ -950,3 +950,102 @@ button {
         display: none;
     }
 }
+
+/* RESIZERS */
+
+.resizer-v {
+    width: 4px;
+    flex-shrink: 0;
+    cursor: col-resize;
+    background: transparent;
+    transition: background-color 0.15s;
+}
+
+.resizer-v:hover,
+.resizer-v.dragging {
+    background: #007acc;
+}
+
+.resizer-h {
+    height: 4px;
+    flex-shrink: 0;
+    cursor: row-resize;
+    background: transparent;
+    transition: background-color 0.15s;
+}
+
+.resizer-h:hover,
+.resizer-h.dragging {
+    background: #007acc;
+}
+
+/* QUICK FIX BUTTON IN PROBLEMS */
+
+.finding-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.apply-fix-btn {
+    background: #0e639c;
+    border: 1px solid #1177bb;
+    color: #ffffff;
+    padding: 3px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.apply-fix-btn:hover {
+    background: #1177bb;
+}
+
+/* DIFF MODAL */
+
+.diff-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 24px;
+}
+
+.diff-modal[hidden] {
+    display: none;
+}
+
+.diff-modal-dialog {
+    width: min(1100px, 94vw);
+    height: min(720px, 88vh);
+    background: #1e1e1e;
+    border: 1px solid #454545;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+}
+
+.diff-modal-header {
+    height: 38px;
+    background: #252526;
+    border-bottom: 1px solid #333;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.diff-editor-container {
+    flex: 1;
+    min-height: 0;
+}

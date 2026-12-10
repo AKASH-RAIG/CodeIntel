@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .analyzer import analyze_python
+from .analyzer import analyze_generic, analyze_python
 
 
 app = FastAPI(title="CodeMind AI API", version="0.1.0")
@@ -108,15 +108,32 @@ def read_workspace_file(path: str = Query(..., min_length=1, max_length=255)):
     }
 
 
-# Existing Python code analysis API
+# Code analysis API (Python AST + multi-language heuristics)
+LANGUAGE_ALIASES = {
+    "python": "python",
+    "py": "python",
+    "javascript": "javascript",
+    "js": "javascript",
+    "typescript": "typescript",
+    "ts": "typescript",
+    "java": "java",
+    "c": "c",
+    "cpp": "cpp",
+    "c++": "cpp",
+}
+
+
 @app.post("/analyze")
 def analyze(request: AnalyzeRequest):
-
-    if request.language.lower() not in {"python", "py"}:
+    normalized_lang = LANGUAGE_ALIASES.get(request.language.lower())
+    if not normalized_lang:
         raise HTTPException(
             status_code=400,
-            detail="MVP currently supports Python only."
+            detail=f"Unsupported language '{request.language}'. Supported: python, javascript, typescript, java, c, cpp."
         )
+
+    if normalized_lang != "python":
+        return analyze_generic(request.code, request.filename, normalized_lang)
 
     try:
         return analyze_python(

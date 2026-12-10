@@ -234,10 +234,17 @@
                         <input type="checkbox" id="settingWordWrap">
                         <span>Word Wrap</span>
                     </label>
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="settingAutoAnalyze">
+                        <span>Auto-Analyze on Type</span>
+                    </label>
                 </div>
             </div>
 
         </aside>
+
+        <div class="resizer-v" id="sidebarResizer" title="Drag to resize sidebar"></div>
 
         <!-- EDITOR SECTION -->
         <section class="editor-section">
@@ -284,6 +291,8 @@
                 </div>
             </div>
 
+            <div class="resizer-h" id="bottomResizer" title="Drag to resize bottom panel"></div>
+
             <!-- BOTTOM PANEL -->
             <section class="bottom-panel" id="bottomPanel">
                 <div class="bottom-tabs">
@@ -321,6 +330,8 @@
             </section>
 
         </section>
+
+        <div class="resizer-v" id="aiResizer" title="Drag to resize AI panel"></div>
 
         <!-- AI ANALYSIS PANEL -->
         <aside class="ai-panel" id="aiPanel">
@@ -372,6 +383,17 @@
             <button type="button" class="status-item" id="backendStatusFooter" title="Click to open Backend Settings">Backend: checking…</button>
         </div>
     </footer>
+
+    <!-- DIFF MODAL -->
+    <div id="diffModal" class="diff-modal" hidden>
+        <div class="diff-modal-dialog">
+            <div class="diff-modal-header">
+                <span id="diffModalTitle">Diff View</span>
+                <button type="button" class="icon-btn" id="closeDiffModalBtn" title="Close Diff">✕</button>
+            </div>
+            <div id="diffEditorContainer" class="diff-editor-container"></div>
+        </div>
+    </div>
 
     <!-- MONACO EDITOR LOADER -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
