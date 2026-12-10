@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMind AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="topbar">
+        <div class="brand" id="brandHome" title="CodeMind AI Workspace">
+            <span class="brand-icon">⌘</span>
+            <span>CodeMind <b>AI</b></span>
+        </div>
+
+        <nav class="menubar" id="menubar" aria-label="Main menu">
+            <div class="menu-item">
+                <button type="button" class="menu-trigger" data-menu="file" aria-expanded="false">File</button>
+                <div class="menu-dropdown" data-dropdown="file">
+                    <button type="button" class="menu-action" data-cmd="file.new">
+                        <span>New File</span><kbd>Ctrl+Alt+N</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="file.openLocal">
+                        <span>Open Local File…</span><kbd>Ctrl+O</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="file.loadSample">
+                        <span>Load Buggy Python Sample</span>
+                    </button>
+                    <div class="menu-divider"></div>
+                    <button type="button" class="menu-action" data-cmd="file.download">
+                        <span>Download Active File</span><kbd>Ctrl+S</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="file.closeTab">
+                        <span>Close Active Tab</span><kbd>Ctrl+W</kbd>
+                    </button>
+                </div>
+            </div>
+
+            <div class="menu-item">
+                <button type="button" class="menu-trigger" data-menu="edit" aria-expanded="false">Edit</button>
+                <div class="menu-dropdown" data-dropdown="edit">
+                    <button type="button" class="menu-action" data-cmd="edit.undo">
+                        <span>Undo</span><kbd>Ctrl+Z</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="edit.redo">
+                        <span>Redo</span><kbd>Ctrl+Y</kbd>
+                    </button>
+                    <div class="menu-divider"></div>
+                    <button type="button" class="menu-action" data-cmd="edit.find">
+                        <span>Find</span><kbd>Ctrl+F</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="edit.replace">
+                        <span>Replace</span><kbd>Ctrl+H</kbd>
+                    </button>
+                    <div class="menu-divider"></div>
+                    <button type="button" class="menu-action" data-cmd="edit.clear">
+                        <span>Clear Editor</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="menu-item">
+                <button type="button" class="menu-trigger" data-menu="selection" aria-expanded="false">Selection</button>
+                <div class="menu-dropdown" data-dropdown="selection">
+                    <button type="button" class="menu-action" data-cmd="selection.selectAll">
+                        <span>Select All</span><kbd>Ctrl+A</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="selection.copyLineDown">
+                        <span>Duplicate Line Down</span>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="selection.toggleComment">
+                        <span>Toggle Line Comment</span><kbd>Ctrl+/</kbd>
+                    </button>
+                </div>
+            </div>
+
+            <div class="menu-item">
+                <button type="button" class="menu-trigger" data-menu="view" aria-expanded="false">View</button>
+                <div class="menu-dropdown" data-dropdown="view">
+                    <button type="button" class="menu-action" data-cmd="view.toggleSidebar">
+                        <span>Toggle Sidebar</span><kbd>Ctrl+B</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="view.toggleBottomPanel">
+                        <span>Toggle Bottom Panel</span><kbd>Ctrl+J</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="view.toggleAiPanel">
+                        <span>Toggle AI Panel</span>
+                    </button>
+                    <div class="menu-divider"></div>
+                    <button type="button" class="menu-action" data-cmd="view.toggleMinimap">
+                        <span>Toggle Minimap</span>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="view.toggleWordWrap">
+                        <span>Toggle Word Wrap</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="menu-item">
+                <button type="button" class="menu-trigger" data-menu="run" aria-expanded="false">Run</button>
+                <div class="menu-dropdown" data-dropdown="run">
+                    <button type="button" class="menu-action" data-cmd="run.analyze">
+                        <span>Analyze Active File</span><kbd>Ctrl+Enter</kbd>
+                    </button>
+                    <button type="button" class="menu-action" data-cmd="run.health">
+                        <span>Check Backend Health</span>
+                    </button>
+                    <div class="menu-divider"></div>
+                    <button type="button" class="menu-action" data-cmd="run.openTerminal">
+                        <span>Open Terminal Tab</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="top-actions">
+            <button type="button" id="backendStatusBtn" class="status status-checking" title="Click to check backend connection">
+                ● Checking Backend…
+            </button>
+
+            <button type="button" id="analyzeBtn">
+                ▶ Analyze Code
+            </button>
+        </div>
+    </header>
+
+    <input type="file" id="localFileInput" accept=".py,.js,.ts,.java,.c,.cpp,.json,.txt,.md" hidden>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
+
+        <!-- ACTIVITY BAR -->
+        <aside class="activity-bar" aria-label="Activity Bar">
+            <button type="button" class="activity active" data-view="explorer" title="Explorer">▤</button>
+            <button type="button" class="activity" data-view="search" title="Search">⌕</button>
+            <button type="button" class="activity" data-view="source-control" title="Source Control">⑂</button>
+            <button type="button" class="activity" data-view="settings" title="Settings">⚙</button>
+        </aside>
+
+        <!-- SIDEBAR PANELS -->
+        <aside class="explorer" id="sidebar">
+
+            <!-- EXPLORER VIEW -->
+            <div class="sidebar-view active" id="view-explorer">
+                <div class="panel-heading panel-heading-row">
+                    <span>EXPLORER</span>
+                    <div class="panel-actions">
+                        <button type="button" class="icon-btn" id="newFileSidebarBtn" title="New File">+</button>
+                        <button type="button" class="icon-btn" id="openLocalSidebarBtn" title="Open Local File">📂</button>
+                    </div>
+                </div>
+
+                <div class="tree-section">
+                    <button type="button" class="folder" data-folder="codemind" aria-expanded="true">
+                        <span class="chevron">⌄</span> CODEMIND AI
+                    </button>
+                    <div class="folder-items" data-folder-items="codemind">
+                        <button type="button" class="file" data-path="app/main.py" data-lang="python">🐍 main.py</button>
+                        <button type="button" class="file" data-path="app/analyzer.py" data-lang="python">🐍 analyzer.py</button>
+                        <button type="button" class="file" data-path="app/ml_predictor.py" data-lang="python">🐍 ml_predictor.py</button>
+                        <button type="button" class="file" data-path="training/train_model.py" data-lang="python">🐍 train_model.py</button>
+                        <button type="button" class="file" data-path="requirements.txt" data-lang="plaintext">📄 requirements.txt</button>
+                    </div>
+                </div>
+
+                <div class="tree-section">
+                    <button type="button" class="folder" data-folder="models" aria-expanded="true">
+                        <span class="chevron">⌄</span> MODELS
+                    </button>
+                    <div class="folder-items" data-folder-items="models">
+                        <button type="button" class="file" data-path="models/bug_risk_model.joblib" data-lang="json">▣ bug_risk_model.joblib</button>
+                        <button type="button" class="file" data-path="models/training_report.json" data-lang="json">{} training_report.json</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SEARCH VIEW -->
+            <div class="sidebar-view" id="view-search">
+                <div class="panel-heading">SEARCH</div>
+                <div class="sidebar-form">
+                    <input type="text" id="searchInput" class="sidebar-input" placeholder="Search open files…">
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="searchCaseSensitive">
+                        <span>Match Case</span>
+                    </label>
+                </div>
+                <div id="searchResults" class="sidebar-list muted">
+                    Type to search across open tabs.
+                </div>
+            </div>
+
+            <!-- SOURCE CONTROL VIEW -->
+            <div class="sidebar-view" id="view-source-control">
+                <div class="panel-heading">SOURCE CONTROL</div>
+                <div id="sourceControlList" class="sidebar-list">
+                    <p class="muted">No modified files.</p>
+                </div>
+            </div>
+
+            <!-- SETTINGS VIEW -->
+            <div class="sidebar-view" id="view-settings">
+                <div class="panel-heading">SETTINGS</div>
+                <div class="settings-form">
+                    <label class="setting-field">
+                        <span>Backend URL</span>
+                        <input type="text" id="settingBackendUrl" class="sidebar-input" placeholder="http://127.0.0.1:8000">
+                    </label>
+                    <button type="button" id="testBackendBtn" class="secondary-btn">Test Connection</button>
+
+                    <label class="setting-field">
+                        <span>Editor Theme</span>
+                        <select id="settingTheme" class="sidebar-input">
+                            <option value="vs-dark">Dark+ (vs-dark)</option>
+                            <option value="vs">Light (vs)</option>
+                            <option value="hc-black">High Contrast</option>
+                        </select>
+                    </label>
+
+                    <label class="setting-field">
+                        <span>Font Size</span>
+                        <input type="number" id="settingFontSize" class="sidebar-input" min="10" max="24" value="14">
+                    </label>
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="settingMinimap" checked>
+                        <span>Show Minimap</span>
+                    </label>
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="settingWordWrap">
+                        <span>Word Wrap</span>
+                    </label>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- EDITOR SECTION -->
+        <section class="editor-section">
+
+            <!-- EDITOR TABS -->
+            <div class="tabs-bar">
+                <div class="tabs" id="editorTabs"></div>
+                <button type="button" class="new-tab-btn" id="newTabBtn" title="New File">+</button>
+            </div>
+
+            <!-- EDITOR -->
+            <div class="editor">
+                <div class="editor-toolbar">
+                    <label for="languageSelect">Language:</label>
+                    <select id="languageSelect">
+                        <option value="python">Python</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                        <option value="c">C</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="typescript">TypeScript</option>
+                        <option value="json">JSON</option>
+                        <option value="plaintext">Plain Text</option>
+                    </select>
+
+                    <div class="toolbar-spacer"></div>
+
+                    <button type="button" class="toolbar-btn" id="sampleBtn" title="Load a sample Python snippet">Load Sample</button>
+                    <button type="button" class="toolbar-btn" id="openFileBtn" title="Open a local file">Open File</button>
+                    <button type="button" class="toolbar-btn" id="downloadBtn" title="Download current file">Download</button>
+                </div>
+
+                <!-- MONACO EDITOR CONTAINER -->
+                <div id="monacoEditor"></div>
+
+                <!-- EMPTY STATE WHEN ALL TABS CLOSED -->
+                <div id="editorEmptyState" class="editor-empty" hidden>
+                    <p>No file is open.</p>
+                    <div class="empty-actions">
+                        <button type="button" class="secondary-btn" id="emptyNewBtn">New Python File</button>
+                        <button type="button" class="secondary-btn" id="emptySampleBtn">Load Sample Code</button>
+                        <button type="button" class="secondary-btn" id="emptyMainBtn">Open main.py</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM PANEL -->
+            <section class="bottom-panel" id="bottomPanel">
+                <div class="bottom-tabs">
+                    <button type="button" class="bottom-tab active" data-panel="problems">
+                        PROBLEMS <span class="badge" id="problemsCount">0</span>
+                    </button>
+                    <button type="button" class="bottom-tab" data-panel="output">
+                        OUTPUT
+                    </button>
+                    <button type="button" class="bottom-tab" data-panel="terminal">
+                        TERMINAL
+                    </button>
+                    <div class="toolbar-spacer"></div>
+                    <button type="button" class="icon-btn" id="clearBottomBtn" title="Clear active panel">⌫</button>
+                    <button type="button" class="icon-btn" id="collapseBottomBtn" title="Hide bottom panel">✕</button>
+                </div>
+
+                <div class="bottom-pane active" id="pane-problems">
+                    <div id="problemList" class="problem-list">
+                        No analysis performed yet.
+                    </div>
+                </div>
+
+                <div class="bottom-pane" id="pane-output">
+                    <pre id="outputLog" class="output-log"></pre>
+                </div>
+
+                <div class="bottom-pane" id="pane-terminal">
+                    <div id="terminalHistory" class="terminal-history"></div>
+                    <form id="terminalForm" class="terminal-input-row">
+                        <span class="terminal-prompt">codemind&gt;</span>
+                        <input type="text" id="terminalInput" autocomplete="off" spellcheck="false" placeholder="Type 'help' for available commands…">
+                    </form>
+                </div>
+            </section>
+
+        </section>
+
+        <!-- AI ANALYSIS PANEL -->
+        <aside class="ai-panel" id="aiPanel">
+            <div class="ai-heading">
+                <span>✦ CODEMIND AI</span>
+                <span class="online" id="aiOnlineDot" title="Backend status">●</span>
+            </div>
+
+            <!-- RISK SCORE -->
+            <div class="risk-container">
+                <p>CODE RISK SCORE</p>
+                <div class="risk-number" id="riskScore">
+                    --<small>/100</small>
+                </div>
+                <div class="risk-bar">
+                    <div id="riskFill"></div>
+                </div>
+                <span id="riskSource">Waiting for analysis</span>
+            </div>
+
+            <!-- CODE METRICS -->
+            <div class="section-title">CODE METRICS</div>
+            <div class="metrics-grid" id="metrics">
+                <div><b>--</b><span>Lines</span></div>
+                <div><b>--</b><span>Functions</span></div>
+                <div><b>--</b><span>Loops</span></div>
+                <div><b>--</b><span>Branches</span></div>
+            </div>
+
+            <!-- OPTIMIZATION SUGGESTIONS -->
+            <div class="section-title">OPTIMIZATION</div>
+            <div id="optimization">
+                <p class="muted">Run analysis to see suggestions.</p>
+            </div>
+        </aside>
+
+    </main>
+
+    <!-- STATUS BAR -->
+    <footer class="statusbar">
+        <div class="status-left">
+            <span>CodeMind AI</span>
+            <span id="statusNotice" class="status-notice"></span>
+        </div>
+
+        <div class="status-right">
+            <button type="button" class="status-item" id="cursorPosition" title="Line and Column">Ln 1, Col 1</button>
+            <button type="button" class="status-item" id="currentLanguage" title="Active Language">PYTHON · UTF-8</button>
+            <button type="button" class="status-item" id="backendStatusFooter" title="Click to open Backend Settings">Backend: checking…</button>
+        </div>
+    </footer>
+
+    <!-- MONACO EDITOR LOADER -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
+
+    <!-- CODEMIND EDITOR INITIALIZATION -->
+    <script src="editor.js"></script>
+
+    <!-- CODE ANALYSIS AND BACKEND INTEGRATION -->
+    <script src="app.js"></script>
+
+</body>
+
+</html>

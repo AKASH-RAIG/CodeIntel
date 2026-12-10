@@ -1,0 +1,47 @@
+{
+  "name": "codemind-ai",
+  "displayName": "CodeMind AI",
+  "description": "Python bug detection and code quality insights.",
+  "version": "0.1.0",
+  "publisher": "local-development",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:python"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codemind.analyzeCurrentFile",
+        "title": "CodeMind AI: Analyze Current Python File"
+      }
+    ],
+    "configuration": {
+      "title": "CodeMind AI",
+      "properties": {
+        "codemind.backendUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8000",
+          "description": "Local CodeMind AI backend URL."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {}
+}

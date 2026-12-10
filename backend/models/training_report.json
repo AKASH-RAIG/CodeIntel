@@ -1,0 +1,110 @@
+{
+  "dataset": "mcanoglu/defect-detection",
+  "dataset_page": "https://huggingface.co/datasets/mcanoglu/defect-detection",
+  "language_filter": "Python only",
+  "label_mapping": "0=safe, 1=vulnerable (label_name is preferred when present)",
+  "features": [
+    "lines",
+    "functions",
+    "classes",
+    "loops",
+    "branches",
+    "calls",
+    "max_nesting",
+    "finding_count"
+  ],
+  "train_rows": 505,
+  "validation": {
+    "split": "validation",
+    "rows": 83,
+    "class_counts": {
+      "0": 30,
+      "1": 53
+    },
+    "roc_auc": 0.6729559748427674,
+    "classification_report": {
+      "0": {
+        "precision": 0.5172413793103449,
+        "recall": 0.5,
+        "f1-score": 0.5084745762711864,
+        "support": 30.0
+      },
+      "1": {
+        "precision": 0.7222222222222222,
+        "recall": 0.7358490566037735,
+        "f1-score": 0.7289719626168224,
+        "support": 53.0
+      },
+      "accuracy": 0.6506024096385542,
+      "macro avg": {
+        "precision": 0.6197318007662835,
+        "recall": 0.6179245283018868,
+        "f1-score": 0.6187232694440044,
+        "support": 83.0
+      },
+      "weighted avg": {
+        "precision": 0.6481327609287725,
+        "recall": 0.6506024096385542,
+        "f1-score": 0.649274112130448,
+        "support": 83.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        15,
+        15
+      ],
+      [
+        14,
+        39
+      ]
+    ]
+  },
+  "test": {
+    "split": "test",
+    "rows": 82,
+    "class_counts": {
+      "0": 28,
+      "1": 54
+    },
+    "roc_auc": 0.7883597883597883,
+    "classification_report": {
+      "0": {
+        "precision": 0.6363636363636364,
+        "recall": 0.75,
+        "f1-score": 0.6885245901639344,
+        "support": 28.0
+      },
+      "1": {
+        "precision": 0.8571428571428571,
+        "recall": 0.7777777777777778,
+        "f1-score": 0.8155339805825242,
+        "support": 54.0
+      },
+      "accuracy": 0.7682926829268293,
+      "macro avg": {
+        "precision": 0.7467532467532467,
+        "recall": 0.7638888888888888,
+        "f1-score": 0.7520292853732293,
+        "support": 82.0
+      },
+      "weighted avg": {
+        "precision": 0.7817548305353184,
+        "recall": 0.7682926829268293,
+        "f1-score": 0.7721649204395912,
+        "support": 82.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        21,
+        7
+      ],
+      [
+        12,
+        42
+      ]
+    ]
+  },
+  "caution": "This dataset labels safe/vulnerable code. This model estimates vulnerability-like patterns from structural metrics; it does not prove correctness or detect every logical bug."
+}

@@ -1,0 +1,13 @@
+Place these three downloaded Hugging Face files in this folder:
+- train.jsonl
+- validation.jsonl
+- test.jsonl
+
+Dataset: https://huggingface.co/datasets/mcanoglu/defect-detection
+Direct files:
+https://huggingface.co/datasets/mcanoglu/defect-detection/resolve/main/train.jsonl
+https://huggingface.co/datasets/mcanoglu/defect-detection/resolve/main/validation.jsonl
+https://huggingface.co/datasets/mcanoglu/defect-detection/resolve/main/test.jsonl
+
+After placing the files, run from the backend directory:
+python training/train_model.py
