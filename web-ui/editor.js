@@ -1,8 +1,14 @@
-
 const MONACO_VERSION = "0.52.2";
+const MONACO_BASE = `https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/${MONACO_VERSION}/min/`;
 
-const MONACO_BASE =
-    `https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/${MONACO_VERSION}/min/`;
+function loadSavedEditorSettings() {
+    try {
+        const raw = localStorage.getItem("codemind.settings");
+        return raw ? JSON.parse(raw) : {};
+    } catch {
+        return {};
+    }
+}
 
 window.monacoReady = new Promise((resolve, reject) => {
     if (typeof require === "undefined") {
@@ -16,13 +22,9 @@ window.monacoReady = new Promise((resolve, reject) => {
                 self.MonacoEnvironment = {
                     baseUrl: '${MONACO_BASE}'
                 };
-                importScripts(
-                    '${MONACO_BASE}vs/base/worker/workerMain.js'
-                );
+                importScripts('${MONACO_BASE}vs/base/worker/workerMain.js');
             `;
-
-            return "data:text/javascript;charset=utf-8," +
-                encodeURIComponent(workerCode);
+            return "data:text/javascript;charset=utf-8," + encodeURIComponent(workerCode);
         }
     };
 
@@ -34,59 +36,30 @@ window.monacoReady = new Promise((resolve, reject) => {
 
     require(["vs/editor/editor.main"], function () {
         const editorContainer = document.getElementById("monacoEditor");
-
-        const initialCode = `def divide(a, b):
-    return a / b
-
-print(divide(10, 0))`;
+        const saved = loadSavedEditorSettings();
 
         window.codeEditor = monaco.editor.create(editorContainer, {
-            value: initialCode,
+            value: "",
             language: "python",
-            theme: "vs-dark",
+            theme: saved.theme || "vs-dark",
             automaticLayout: true,
-            fontSize: 14,
+            fontSize: Number(saved.fontSize) || 14,
             minimap: {
-                enabled: true
+                enabled: saved.minimap !== undefined ? Boolean(saved.minimap) : true
             },
             scrollBeyondLastLine: false,
             roundedSelection: false,
             tabSize: 4,
             insertSpaces: true,
-            wordWrap: "off",
+            wordWrap: saved.wordWrap ? "on" : "off",
             suggestOnTriggerCharacters: true,
             quickSuggestions: true
         });
 
-        const languageSelect =
-            document.getElementById("languageSelect");
-
-        languageSelect.addEventListener("change", function () {
-            const language = languageSelect.value;
-
-            monaco.editor.setModelLanguage(
-                window.codeEditor.getModel(),
-                language
-            );
-
-            const extensionNames = {
-                python: "main.py",
-                java: "Main.java",
-                cpp: "main.cpp",
-                c: "main.c",
-                javascript: "main.js",
-                typescript: "main.ts"
-            };
-
-            document.querySelector(".tab").innerHTML =
-                ` ${extensionNames[language]} <span>×</span>`;
-
-            const statusLanguage =
-                document.getElementById("currentLanguage");
-
-            if (statusLanguage) {
-                statusLanguage.textContent =
-                    language.toUpperCase() + " · UTF-8";
+        const cursorEl = document.getElementById("cursorPosition");
+        window.codeEditor.onDidChangeCursorPosition((event) => {
+            if (cursorEl) {
+                cursorEl.textContent = `Ln ${event.position.lineNumber}, Col ${event.position.column}`;
             }
         });
 
